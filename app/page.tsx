@@ -1,65 +1,151 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useState, useEffect, useCallback } from "react";
+import HeroBanner from "@/components/HeroBanner";
+import SearchFilterBar from "@/components/SearchFilterBar";
+import PatientGrid from "@/components/PatientGrid";
+import Pagination from "@/components/Pagination";
+import { useDebounce } from "@/hooks/useDebounce";
+import { Patient, PatientsApiResponse } from "@/types/patient";
+
+const ITEMS_PER_PAGE = 12;
+
+export default function HomePage() {
+  // --- State ---
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [totalPatients, setTotalPatients] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Search (raw input value, will be debounced before fetch)
+  const [searchInput, setSearchInput] = useState("");
+  const debouncedSearch = useDebounce(searchInput, 350);
+
+  // Filter: multiple issues can be selected
+  const [selectedIssues, setSelectedIssues] = useState<string[]>([]);
+
+  // Sort
+  const [sortBy, setSortBy] = useState("patient_name");
+  const [sortOrder, setSortOrder] = useState("asc");
+
+  // --- Data fetching ---
+  const fetchPatients = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      // Build query string
+      const params = new URLSearchParams({
+        page: String(currentPage),
+        limit: String(ITEMS_PER_PAGE),
+        sortBy,
+        sortOrder,
+      });
+
+      if (debouncedSearch) params.set("search", debouncedSearch);
+
+      // API now supports multiple issue filters separated by comma
+      if (selectedIssues.length > 0) {
+        params.set("issues", selectedIssues.join(","));
+      }
+
+      const res = await fetch(`/api/patients?${params.toString()}`);
+      if (!res.ok) throw new Error("Failed to load patient data.");
+
+      const json: PatientsApiResponse = await res.json();
+
+      setPatients(json.data);
+      setTotalPatients(json.total);
+      setTotalPages(json.totalPages);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentPage, debouncedSearch, selectedIssues, sortBy, sortOrder]);
+
+  // Fetch whenever deps change
+  useEffect(() => {
+    fetchPatients();
+  }, [fetchPatients]);
+
+  // Reset to page 1 when search/filter/sort changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [debouncedSearch, selectedIssues, sortBy, sortOrder]);
+
+  // --- Handlers ---
+  const handleIssueToggle = (issue: string) => {
+    setSelectedIssues((prev) =>
+      prev.includes(issue) ? prev.filter((i) => i !== issue) : [...prev, issue]
+    );
+  };
+
+  const handleClearAllIssues = () => setSelectedIssues([]);
+
+  // Active filter count for the badge
+  const activeFilterCount = selectedIssues.length + (debouncedSearch ? 1 : 0);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="min-h-screen bg-gray-50 font-sans">
+      {/* Hero / Blue Banner */}
+      <HeroBanner totalPatients={totalPatients} />
+
+      {/* Main content container */}
+      <div className="max-w-screen-xl mx-auto">
+        {/* Tab bar (Card View only for now) */}
+        <div className="flex items-center justify-between px-6 pt-4 pb-0">
+          <div className="flex gap-1 border-b border-gray-200 w-full">
+            <button className="px-4 py-2 text-sm font-medium text-blue-600 border-b-2 border-blue-500 -mb-px">
+              Card View
+            </button>
+            <div className="ml-auto text-sm text-gray-400 flex items-center pb-2">
+              {activeFilterCount > 0 && (
+                <span className="flex items-center gap-1">
+                  <svg className="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18M7 12h10M11 20h2" />
+                  </svg>
+                  Active Filters: {activeFilterCount}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Search + Filter Bar */}
+        <SearchFilterBar
+          searchValue={searchInput}
+          onSearchChange={setSearchInput}
+          selectedIssues={selectedIssues}
+          onIssueToggle={handleIssueToggle}
+          sortBy={sortBy}
+          onSortByChange={setSortBy}
+          sortOrder={sortOrder}
+          onSortOrderChange={setSortOrder}
+          activeFilterCount={activeFilterCount}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+
+        {/* Error state */}
+        {error && (
+          <div className="mx-6 my-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+            ⚠️ {error}
+          </div>
+        )}
+
+        {/* Patient Cards Grid */}
+        <PatientGrid patients={patients} isLoading={isLoading} />
+
+        {/* Pagination */}
+        {!isLoading && !error && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
+        )}
+      </div>
     </div>
   );
 }
