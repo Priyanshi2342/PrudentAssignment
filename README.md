@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Patient Directory Dashboard
 
-## Getting Started
+This is a Next.js 15 application bootstrapped with `create-next-app`, demonstrating a patient directory with search, filtering, sorting, and pagination functionalities using a mock data API.
 
-First, run the development server:
+## Setup and Installation
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+### Prerequisites
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ensure you have Node.js (v18.17.0 or newer) installed on your system. 
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Instructions
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. **Clone or Download the Repository:**
+   Navigate to the project root directory where `package.json` is located.
 
-## Learn More
+2. **Install Dependencies:**
+   ```bash
+   npm install
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+3. **Run the Development Server:**
+   ```bash
+   npm run dev
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+4. **Open in Browser:**
+   Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project Structure
 
-## Deploy on Vercel
+### Pages
+* `app/page.tsx`: The primary route and main entry point of the application. It acts as the smart container managing state for search, filter, sort, and pagination, and handles client-side data fetching from the API.
+* `app/layout.tsx`: The Root Layout for the application, enforcing structural commonality and applying global styles (`globals.css`).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### API Routes
+* `GET /api/patients`: 
+  Reads from `MOCK_DATA.json` present at the root directory and serves as the backend mock. It handles server-side operations through URL search parameters:
+  * Pagination: `page`, `limit`
+  * Search: `search` (filters by patient name)
+  * Filtering: `issues` (comma-separated medical issues)
+  * Sorting: `sortBy` (`patient_name`, `age`) and `sortOrder` (`asc`, `desc`)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Components (`components/`)
+* **`HeroBanner`** (`HeroBanner.tsx`): Displays the visual top header, including the total number of patients fetched.
+* **`SearchFilterBar`** (`SearchFilterBar.tsx`): Consolidates all data querying UI elements into one bar. Includes inputs for text search, dropdowns for managing multiple medical issue filters, and select menus for sorting by specific fields and ordering.
+* **`PatientGrid`** (`PatientGrid.tsx`): Renders the layout grid that houses the list of individual patient cards. Manages the visual loading state of the grid.
+* **`PatientCard`** (`PatientCard.tsx`): A highly reusable presentation component responsible for displaying concise data about a single patient (photo, name, age, issue, contact info).
+* **`Pagination`** (`Pagination.tsx`): Provides the navigation controls (Previous/Next, page numbers) to traverse through discrete pages of patient data.
+
+### Type Definitions (`types/`)
+* **`patient.ts`**: Contains all strict TypeScript type definitions used across the application to ensure data consistency:
+  * `Patient`: Structure for a patient object.
+  * `Contact`: Structure for an individual's contact references within a patient profile.
+  * `PatientsApiResponse`: Definition for the structured paginated data returned by the `/api/patients` route.
+  * `SortField`, `SortOrder`: Type aliases enforcing standard accepted values for sorting state.
+
+### Hooks (`hooks/`)
+* `useDebounce.ts`: A custom hook used inside the main page to prevent excessive API requests by delaying the search query execution until the user has stopped typing for a defined duration.
